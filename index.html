@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>少女日记本</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#ec4899',
+                        secondary: '#f472b6',
+                        accent: '#f9a8d4',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            max-width: 90%;
+            max-height: 90%;
+        }
+        .modal-content img {
+            max-width: 100%;
+            max-height: 80vh;
+            border-radius: 12px;
+        }
+        .modal-content audio, .modal-content video {
+            max-width: 100%;
+            max-height: 80vh;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+<body class="bg-pink-50 min-h-screen">
+    <div id="app" class="max-w-6xl mx-auto px-4 py-8">
+        <!-- App content will be rendered here by JavaScript -->
+    </div>
+
+    <!-- Media Modal -->
+    <div id="mediaModal" class="modal">
+        <div class="modal-content">
+            <!-- Content will be inserted here -->
+        </div>
+        <button id="closeModal" class="absolute top-4 right-4 text-white text-3xl hover:text-gray-300">&times;</button>
+    </div>
+
+    <script>
+        // Mock data
+        let users = [
+            { id: 1, username: 'user1', password: 'password1', email: 'user1@example.com' }
+        ];
+        let currentUser = null;
+        let diaries = [
+            {
+                id: 1,
+                userId: 1,
+                title: '我的第一天',
+                content: '今天天气超好，心情也美美哒~🌸',
+                isPublic: true,
+                createdAt: '2024-01-15',
+                media: [],
+                reactions: ['💖', '✨', '🎀']
+            }
+        ];
+        let currentPage = 'login';
+        let newDiary = {
+            title: '',
+            content: '',
+            isPublic: false,
+            media: []
+        };
+        let loginForm = { username: '', password: '' };
+        let registerForm = { username: '', email: '', password: '', confirmPassword: '' };
+        let error = '';
+        let success = '';
+
+        // DOM Elements
+        const app = document.getElementById('app');
+        const mediaModal = document.getElementById('mediaModal');
+        const modalContent = document.querySelector('.modal-content');
+        const closeModal = document.getElementById('closeModal');
+
+        // Render Functions
+        function render() {
+            app.innerHTML = '';
+            if (currentPage === 'login') {
+                app.innerHTML = renderLogin();
+            } else if (currentPage === 'register') {
+                app.innerHTML = renderRegister();
+            } else if (currentPage === 'dashboard') {
+                app.innerHTML = renderDashboard();
+            }
+            setupEventListeners();
+        }
+
+        function renderLogin() {
+            return `
+            <div class="min-h-screen bg-pink-50 flex items-center justify-center p-4">
+                <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md transform hover:scale-105 transition-transform duration-300">
+                    <div class="text-center mb-8">
+                        <div class="text-6xl mb-4">🎀</div>
+                        <h1 class="text-3xl font-bold text-pink-600 mb-2">少女日记本</h1>
+                        <p class="text-gray-600">记录每一个心动的瞬间</p>
+                    </div>
+                    
+                    ${error ? `
+                    <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded">
+                        ${error}
+                    </div>
+                    ` : ''}
+                    
+                    ${success ? `
+                    <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 mb-6 rounded">
+                        ${success}
+                    </div>
+                    ` : ''}
+
+                    <form id="loginForm" class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">用户名</label>
+                            <input
+                                type="text"
+                                id="loginUsername"
+                                value="${loginForm.username}"
+                                class="w-full px-4 py-3 border-2 border-pink-200 rounded-xl focus:border-pink-400 focus:outline-none transition-colors"
+                                placeholder="请输入用户名"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">密码</label>
+                            <input
+                                type="password"
+                                id="loginPassword"
+                                value="${loginForm.password}"
+                                class="w-full px-4 py-3 border-2 border-pink-200 rounded-xl focus:border-pink-400 focus:outline-none transition-colors"
+                                placeholder="请输入密码"
+                            />
+                        </div>
+                        <button
+                            type="submit"
+                            class="w-full bg-gradient-to-r from-pink-400 to-rose-400 text-white py-3 rounded-xl font-semibold hover:from-pink-500 hover:to-rose-500 transform hover:scale-105 transition-all duration-200 shadow-lg"
+                        >
+                            登录
+                        </button>
+                    </form>
+
+                    <div class="mt-6 text-center">
+                        <p class="text-gray-600">
+                            还没有账号？ 
+                            <button
+                                id="gotoRegister"
+                                class="text-pink-600 hover:text-pink-800 font-semibold transition-colors"
+                            >
+                                立即注册
+                            </button>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+
+        function renderRegister() {
+            return `
+            <div class="min-h-screen bg-pink-50 flex items-center justify-center p-4">
+                <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md transform hover:scale-105 transition-transform duration-300">
+                    <div class="text-center mb-8">
+                        <div class="text-6xl mb-4">🌸</div>
+                        <h1 class="text-3xl font-bold text-pink-600 mb-2">注册新账号</h1>
+                        <p class="text-gray-600">开启你的日记之旅</p>
+                    </div>
+                    
+                    ${error ? `
+                    <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded">
+                        ${error}
+                    </div>
+                    ` : ''}
+                    
+                    ${success ? `
+                    <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 mb-6 rounded">
+                        ${success}
+                    </div>
+                    ` : ''}
+
+                    <form id="registerForm" class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">用户名</label>
+                            <input
+                                type="text"
+                                id="registerUsername"
+                                value="${registerForm.username}"
+                                class="w-full px-4 py-3 border-2 border-pink-200 rounded-xl focus:border-pink-400 focus:outline-none transition-colors"
+                                placeholder="请输入用户名"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">邮箱</label>
+                            <input
+                                type="email"
+                                id="registerEmail"
+                                value="${registerForm.email}"
+                                class="w-full px-4 py-3 border-2 border-pink-200 rounded-xl focus:border-pink-400 focus:outline-none transition-colors"
+                                placeholder="请输入邮箱"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">密码</label>
+                            <input
+                                type="password"
+                                id="registerPassword"
+                                class="w-full px-4 py-3 border-2 border-pink-200 rounded-xl focus:border-pink-400 focus:outline-none transition-colors"
+                                placeholder="请输入密码"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">确认密码</label>
+                            <input
+                                type="password"
+                                id="registerConfirmPassword"
+                                class="w-full px-4 py-3 border-2 border-pink-200 rounded-xl focus:border-pink-400 focus:outline-none transition-colors"
+                                placeholder="请确认密码"
+                            />
+                        </div>
+                        <button
+                            type="submit"
+                            class="w-full bg-gradient-to-r from-pink-400 to-rose-400 text-white py-3 rounded-xl font-semibold hover:from-pink-500 hover:to-rose-500 transform hover:scale-105 transition-all duration-200 shadow-lg"
+                        >
+                            注册
+                        </button>
+                    </form>
+
+                    <div class="mt-6 text-center">
+                        <p class="text-gray-600">
+                            已有账号？ 
+                            <button
+                                id="gotoLogin"
+                                class="text-pink-600 hover:text-pink-800 font-semibold transition-colors"
+                            >
+                                立即登录
+                            </button>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+
+        function renderDashboard() {
+            const userDiaries = diaries.filter(d => d.userId === currentUser.id);
+            const publicDiaries = diaries.filter(d => d.isPublic);
+
+            return `
+            <div class="min-h-screen bg-gradient-to-br from-pink-100 via-rose-50 to-purple-50">
+                <!-- Header -->
+                <header class="bg-white shadow-lg border-b-4 border-pink-200">
+                    <div class="max-w-6xl mx-auto px-6 py-4">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center space-x-3">
+                                <div class="text-4xl">🎀</div>
+                                <h1 class="text-2xl font-bold text-pink-600">少女日记本</h1>
+                            </div>
+                            <div class="flex items-center space-x-4">
+                                <span class="text-gray-700">欢迎, ${currentUser.username}!</span>
+                                <button
+                                    id="logoutBtn"
+                                    class="bg-pink-100 hover:bg-pink-200 text-pink-700 px-4 py-2 rounded-lg font-medium transition-colors"
+                                >
+                                    退出
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="max-w-6xl mx-auto px-6 py-8">
+                    <!-- Create Diary Form -->
+                    <div class="bg-white rounded-3xl shadow-xl p-8 mb-8 transform hover:scale-101 transition-transform duration-300">
+                        <h2 class="text-2xl font-bold text-pink-600 mb-6 flex items-center">
+                            <span class="mr-2">📝</span>
+                            写新日记
+                        </h2>
+                        
+                        ${success ? `
+                        <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 mb-6 rounded">
+                            ${success}
+                        </div>
+                        ` : ''}
+                        
+                        ${error ? `
+                        <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded">
+                            ${error}
+                        </div>
+                        ` : ''}
+
+                        <form id="newDiaryForm" class="space-y-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">标题</label>
+                                <input
+                                    type="text"
+                                    id="diaryTitle"
+                                    value="${newDiary.title}"
+                                    class="w-full px-4 py-3 border-2 border-pink-200 rounded-xl focus:border-pink-400 focus:outline-none transition-colors"
+                                    placeholder="给你的日记起个可爱的名字吧~"
+                                />
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">内容</label>
+                                <textarea
+                                    id="diaryContent"
+                                    rows="5"
+                                    class="w-full px-4 py-3 border-2 border-pink-200 rounded-xl focus:border-pink-400 focus:outline-none transition-colors resize-none"
+                                    placeholder="写下你的心情和故事吧~"
+                                >${newDiary.content}</textarea>
+                            </div>
+
+                            <!-- Media Upload -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">添加媒体</label>
+                                <div class="flex space-x-4">
+                                    <label class="bg-pink-100 hover:bg-pink-200 text-pink-700 px-4 py-2 rounded-lg cursor-pointer transition-colors">
+                                        📷 图片
+                                        <input
+                                            type="file"
+                                            id="imageUpload"
+                                            accept="image/*"
+                                            class="hidden"
+                                        />
+                                    </label>
+                                    <label class="bg-pink-100 hover:bg-pink-200 text-pink-700 px-4 py-2 rounded-lg cursor-pointer transition-colors">
+                                        🎵 音频
+                                        <input
+                                            type="file"
+                                            id="audioUpload"
+                                            accept="audio/*"
+                                            class="hidden"
+                                        />
+                                    </label>
+                                    <label class="bg-pink-100 hover:bg-pink-200 text-pink-700 px-4 py-2 rounded-lg cursor-pointer transition-colors">
+                                        🎥 视频
+                                        <input
+                                            type="file"
+                                            id="videoUpload"
+                                            accept="video/*"
+                                            class="hidden"
+                                        />
+                                    </label>
+                                </div>
+                                
+                                <!-- Display uploaded media -->
+                                ${newDiary.media.length > 0 ? `
+                                <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3" id="mediaPreview">
+                                    ${newDiary.media.map(media => `
+                                    <div key="${media.id}" class="relative bg-pink-50 rounded-lg p-2">
+                                        ${media.type === 'image' ? `
+                                        <img src="${media.url}" alt="${media.name}" class="w-full h-20 object-cover rounded cursor-pointer media-item" data-type="image" data-url="${media.url}" />
+                                        ` : media.type === 'audio' ? `
+                                        <div class="text-center cursor-pointer media-item" data-type="audio" data-url="${media.url}" data-name="${media.name}">
+                                            <div class="text-lg">🎵</div>
+                                            <p class="text-xs text-gray-600 truncate">${media.name}</p>
+                                        </div>
+                                        ` : `
+                                        <div class="text-center cursor-pointer media-item" data-type="video" data-url="${media.url}" data-name="${media.name}">
+                                            <div class="text-lg">🎥</div>
+                                            <p class="text-xs text-gray-600 truncate">${media.name}</p>
+                                        </div>
+                                        `}
+                                        <button class="absolute top-1 right-1 text-pink-500 hover:text-pink-700 text-lg remove-media" data-media-id="${media.id}">×</button>
+                                    </div>
+                                    `).join('')}
+                                </div>
+                                ` : ''}
+                            </div>
+
+                            <!-- Privacy Settings -->
+                            <div class="flex items-center space-x-4">
+                                <label class="flex items-center">
+                                    <input
+                                        type="checkbox"
+                                        id="diaryPrivacy"
+                                        ${newDiary.isPublic ? 'checked' : ''}
+                                        class="mr-2 h-5 w-5 text-pink-600 rounded focus:ring-pink-500"
+                                    />
+                                    <span class="text-gray-700">公开日记</span>
+                                </label>
+                                <span class="text-sm text-gray-500">
+                                    ${newDiary.isPublic ? '所有人可见' : '仅自己可见'}
+                                </span>
+                            </div>
+
+                            <button
+                                type="submit"
+                                class="w-full bg-gradient-to-r from-pink-400 to-rose-400 text-white py-3 rounded-xl font-semibold hover:from-pink-500 hover:to-rose-500 transform hover:scale-105 transition-all duration-200 shadow-lg"
+                            >
+                                发布日记
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Diaries Display -->
+                    <div class="grid lg:grid-cols-2 gap-8">
+                        <!-- My Diaries -->
+                        <div>
+                            <h2 class="text-2xl font-bold text-pink-600 mb-6 flex items-center">
+                                <span class="mr-2">📖</span>
+                                我的日记
+                            </h2>
+                            <div class="space-y-4">
+                                ${userDiaries.length === 0 ? `
+                                <div class="bg-white rounded-2xl p-8 text-center shadow-lg">
+                                    <div class="text-6xl mb-4">📝</div>
+                                    <p class="text-gray-600">还没有日记哦，快去写一篇吧~</p>
+                                </div>
+                                ` : userDiaries.map(diary => `
+                                <div class="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
+                                    <button class="absolute top-4 right-4 text-gray-500 hover:text-red-600 delete-diary" data-diary-id="${diary.id}">
+                                        🗑️
+                                    </button>
+                                    <div class="flex justify-between items-start mb-3">
+                                        <h3 class="text-lg font-semibold text-gray-800">${diary.title}</h3>
+                                        <span class="text-xs px-2 py-1 rounded-full ${
+                                            diary.isPublic ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                                        }">
+                                            ${diary.isPublic ? '公开' : '私密'}
+                                        </span>
+                                    </div>
+                                    <p class="text-gray-700 mb-4 leading-relaxed">${diary.content}</p>
+                                    <div class="text-sm text-gray-500 mb-4">${diary.createdAt}</div>
+                                    
+                                    <!-- Media -->
+                                    ${diary.media && diary.media.length > 0 ? `
+                                    <div class="grid grid-cols-2 gap-2 mb-4">
+                                        ${diary.media.map(media => `
+                                        <div class="bg-pink-50 rounded p-2">
+                                            ${media.type === 'image' ? `
+                                            <img src="${media.url}" alt="diary" class="w-full h-20 object-cover rounded cursor-pointer media-item" data-type="image" data-url="${media.url}" />
+                                            ` : media.type === 'audio' ? `
+                                            <div class="text-center cursor-pointer media-item" data-type="audio" data-url="${media.url}" data-name="${media.name}">
+                                                <div class="text-lg">🎵</div>
+                                                <p class="text-xs text-gray-600 truncate">${media.name}</p>
+                                            </div>
+                                            ` : `
+                                            <div class="text-center cursor-pointer media-item" data-type="video" data-url="${media.url}" data-name="${media.name}">
+                                                <div class="text-lg">🎥</div>
+                                                <p class="text-xs text-gray-600 truncate">${media.name}</p>
+                                            </div>
+                                            `}
+                                        </div>
+                                        `).join('')}
+                                    </div>
+                                    ` : ''}
+                                </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Public Diaries -->
+                        <div>
+                            <h2 class="text-2xl font-bold text-pink-600 mb-6 flex items-center">
+                                <span class="mr-2">🌍</span>
+                                大家的日记
+                            </h2>
+                            <div class="space-y-4">
+                                ${publicDiaries.length === 0 ? `
+                                <div class="bg-white rounded-2xl p-8 text-center shadow-lg">
+                                    <div class="text-6xl mb-4">🌸</div>
+                                    <p class="text-gray-600">还没有公开的日记哦</p>
+                                </div>
+                                ` : publicDiaries.map(diary => `
+                                <div class="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl transition-shadow duration-300">
+                                    <div class="flex justify-between items-start mb-3">
+                                        <h3 class="text-lg font-semibold text-gray-800">${diary.title}</h3>
+                                        <span class="text-xs text-gray-500">来自用户</span>
+                                    </div>
+                                    <p class="text-gray-700 mb-4 leading-relaxed">${diary.content}</p>
+                                    <div class="text-sm text-gray-500 mb-4">${diary.createdAt}</div>
+                                    
+                                    <!-- Reactions -->
+                                    <div class="flex items-center space-x-2 mb-4">
+                                        <span class="text-sm text-gray-600">反应:</span>
+                                        ${diary.reactions && diary.reactions.length > 0 ? `
+                                        <div class="flex space-x-1">
+                                            ${diary.reactions.slice(0, 5).map((reaction, index) => `
+                                            <span key="${index}" class="text-lg">${reaction}</span>
+                                            `).join('')}
+                                            ${diary.reactions.length > 5 ? `
+                                            <span class="text-sm text-gray-500">+${diary.reactions.length - 5}</span>
+                                            ` : ''}
+                                        </div>
+                                        ` : `
+                                        <span class="text-sm text-gray-500">暂无反应</span>
+                                        `}
+                                    </div>
+
+                                    <!-- Reaction Buttons -->
+                                    <div class="flex flex-wrap gap-2" id="reactions-${diary.id}">
+                                        ${['💖', '✨', '🌸', '🎀', '💗', '💫', '💕', '🌷'].map(reaction => `
+                                        <button
+                                            data-diary-id="${diary.id}"
+                                            data-reaction="${reaction}"
+                                            class="text-2xl hover:scale-125 transition-transform duration-200 opacity-80 hover:opacity-100 reaction-btn"
+                                        >
+                                            ${reaction}
+                                        </button>
+                                        `).join('')}
+                                    </div>
+
+                                    <!-- Media -->
+                                    ${diary.media && diary.media.length > 0 ? `
+                                    <div class="grid grid-cols-2 gap-2 mt-4">
+                                        ${diary.media.map(media => `
+                                        <div class="bg-pink-50 rounded p-2">
+                                            ${media.type === 'image' ? `
+                                            <img src="${media.url}" alt="diary" class="w-full h-20 object-cover rounded cursor-pointer media-item" data-type="image" data-url="${media.url}" />
+                                            ` : media.type === 'audio' ? `
+                                            <div class="text-center cursor-pointer media-item" data-type="audio" data-url="${media.url}" data-name="${media.name}">
+                                                <div class="text-lg">🎵</div>
+                                                <p class="text-xs text-gray-600 truncate">${media.name}</p>
+                                            </div>
+                                            ` : `
+                                            <div class="text-center cursor-pointer media-item" data-type="video" data-url="${media.url}" data-name="${media.name}">
+                                                <div class="text-lg">🎥</div>
+                                                <p class="text-xs text-gray-600 truncate">${media.name}</p>
+                                            </div>
+                                            `}
+                                        </div>
+                                        `).join('')}
+                                    </div>
+                                    ` : ''}
+                                </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+
+        // Event Listeners
+        function setupEventListeners() {
+            // Login form
+            const loginFormEl = document.getElementById('loginForm');
+            if (loginFormEl) {
+                loginFormEl.addEventListener('submit', handleLogin);
+                document.getElementById('loginUsername').addEventListener('input', (e) => {
+                    loginForm.username = e.target.value;
+                });
+                document.getElementById('loginPassword').addEventListener('input', (e) => {
+                    loginForm.password = e.target.value;
+                });
+            }
+
+            // Register form
+            const registerFormEl = document.getElementById('registerForm');
+            if (registerFormEl) {
+                registerFormEl.addEventListener('submit', handleRegister);
+                document.getElementById('registerUsername').addEventListener('input', (e) => {
+                    registerForm.username = e.target.value;
+                });
+                document.getElementById('registerEmail').addEventListener('input', (e) => {
+                    registerForm.email = e.target.value;
+                });
+                document.getElementById('registerPassword').addEventListener('input', (e) => {
+                    registerForm.password = e.target.value;
+                });
+                document.getElementById('registerConfirmPassword').addEventListener('input', (e) => {
+                    registerForm.confirmPassword = e.target.value;
+                });
+            }
+
+            // Navigation buttons
+            const gotoRegisterBtn = document.getElementById('gotoRegister');
+            if (gotoRegisterBtn) {
+                gotoRegisterBtn.addEventListener('click', () => {
+                    currentPage = 'register';
+                    error = '';
+                    success = '';
+                    render();
+                });
+            }
+
+            const gotoLoginBtn = document.getElementById('gotoLogin');
+            if (gotoLoginBtn) {
+                gotoLoginBtn.addEventListener('click', () => {
+                    currentPage = 'login';
+                    error = '';
+                    success = '';
+                    render();
+                });
+            }
+
+            const logoutBtn = document.getElementById('logoutBtn');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', () => {
+                    currentUser = null;
+                    currentPage = 'login';
+                    error = '';
+                    success = '';
+                    render();
+                });
+            }
+
+            // New diary form
+            const newDiaryForm = document.getElementById('newDiaryForm');
+            if (newDiaryForm) {
+                newDiaryForm.addEventListener('submit', handleNewDiary);
+                document.getElementById('diaryTitle').addEventListener('input', (e) => {
+                    newDiary.title = e.target.value;
+                });
+                document.getElementById('diaryContent').addEventListener('input', (e) => {
+                    newDiary.content = e.target.value;
+                });
+                document.getElementById('diaryPrivacy').addEventListener('change', (e) => {
+                    newDiary.isPublic = e.target.checked;
+                });
+
+                // Media uploads
+                document.getElementById('imageUpload').addEventListener('change', handleMediaUpload);
+                document.getElementById('audioUpload').addEventListener('change', handleMediaUpload);
+                document.getElementById('videoUpload').addEventListener('change', handleMediaUpload);
+            }
+
+            // Media click handlers
+            document.querySelectorAll('.media-item').forEach(item => {
+                item.addEventListener('click', (e) => {
+                    const type = e.currentTarget.dataset.type;
+                    const url = e.currentTarget.dataset.url;
+                    const name = e.currentTarget.dataset.name || '';
+                    
+                    modalContent.innerHTML = '';
+                    
+                    if (type === 'image') {
+                        const img = document.createElement('img');
+                        img.src = url;
+                        modalContent.appendChild(img);
+                    } else if (type === 'audio') {
+                        const audio = document.createElement('audio');
+                        audio.src = url;
+                        audio.controls = true;
+                        audio.autoplay = true;
+                        modalContent.appendChild(audio);
+                        const p = document.createElement('p');
+                        p.textContent = name;
+                        p.className = 'text-white text-center mt-2';
+                        modalContent.appendChild(p);
+                    } else if (type === 'video') {
+                        const video = document.createElement('video');
+                        video.src = url;
+                        video.controls = true;
+                        video.autoplay = true;
+                        video.style.maxWidth = '100%';
+                        modalContent.appendChild(video);
+                        const p = document.createElement('p');
+                        p.textContent = name;
+                        p.className = 'text-white text-center mt-2';
+                        modalContent.appendChild(p);
+                    }
+                    
+                    mediaModal.style.display = 'flex';
+                });
+            });
+
+            // Remove media from new diary
+            document.querySelectorAll('.remove-media').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const mediaId = e.currentTarget.dataset.mediaId;
+                    newDiary.media = newDiary.media.filter(m => m.id != mediaId);
+                    render();
+                });
+            });
+
+            // Delete diary
+            document.querySelectorAll('.delete-diary').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const diaryId = e.currentTarget.dataset.diaryId;
+                    if (confirm('确定要删除这篇日记吗？')) {
+                        diaries = diaries.filter(d => d.id != diaryId);
+                        success = '日记删除成功！';
+                        error = '';
+                        setTimeout(() => {
+                            success = '';
+                            render();
+                        }, 3000);
+                        render();
+                    }
+                });
+            });
+
+            // Reaction buttons
+            document.querySelectorAll('.reaction-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const diaryId = e.target.dataset.diaryId;
+                    const reaction = e.target.dataset.reaction;
+                    addReaction(diaryId, reaction);
+                });
+            });
+        }
+
+        // Modal event listeners
+        closeModal.addEventListener('click', () => {
+            mediaModal.style.display = 'none';
+            // Stop any playing media
+            const media = modalContent.querySelector('audio, video');
+            if (media) {
+                media.pause();
+            }
+        });
+
+        mediaModal.addEventListener('click', (e) => {
+            if (e.target === mediaModal) {
+                mediaModal.style.display = 'none';
+                // Stop any playing media
+                const media = modalContent.querySelector('audio, video');
+                if (media) {
+                    media.pause();
+                }
+            }
+        });
+
+        // Handler Functions
+        function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            const user = users.find(u => u.username === username && u.password === password);
+            if (user) {
+                currentUser = user;
+                currentPage = 'dashboard';
+                error = '';
+                success = '';
+                render();
+            } else {
+                error = '用户名或密码错误';
+                success = '';
+                render();
+            }
+        }
+
+        function handleRegister(e) {
+            e.preventDefault();
+            const username = document.getElementById('registerUsername').value;
+            const email = document.getElementById('registerEmail').value;
+            const password = document.getElementById('registerPassword').value;
+            const confirmPassword = document.getElementById('registerConfirmPassword').value;
+            
+            if (password !== confirmPassword) {
+                error = '密码不匹配';
+                success = '';
+                render();
+                return;
+            }
+            
+            if (users.find(u => u.username === username)) {
+                error = '用户名已存在';
+                success = '';
+                render();
+                return;
+            }
+            
+            if (users.find(u => u.email === email)) {
+                error = '邮箱已被注册';
+                success = '';
+                render();
+                return;
+            }
+
+            const newUser = {
+                id: users.length + 1,
+                username: username,
+                email: email,
+                password: password
+            };
+
+            users.push(newUser);
+            success = '注册成功！请登录';
+            error = '';
+            setTimeout(() => {
+                currentPage = 'login';
+                success = '';
+                render();
+            }, 2000);
+            render();
+        }
+
+        function handleNewDiary(e) {
+            e.preventDefault();
+            const title = document.getElementById('diaryTitle').value;
+            const content = document.getElementById('diaryContent').value;
+            const isPublic = document.getElementById('diaryPrivacy').checked;
+            
+            if (!title || !content) {
+                error = '标题和内容不能为空';
+                success = '';
+                render();
+                return;
+            }
+
+            const diary = {
+                id: diaries.length + 1,
+                userId: currentUser.id,
+                title: title,
+                content: content,
+                isPublic: isPublic,
+                createdAt: new Date().toISOString().split('T')[0],
+                media: [...newDiary.media],
+                reactions: []
+            };
+
+            diaries.unshift(diary);
+            newDiary = { title: '', content: '', isPublic: false, media: [] };
+            success = '日记发布成功！';
+            error = '';
+            setTimeout(() => {
+                success = '';
+                render();
+            }, 3000);
+            render();
+        }
+
+        function handleMediaUpload(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const media = {
+                        id: Date.now(),
+                        type: file.type.split('/')[0],
+                        url: event.target.result,
+                        name: file.name
+                    };
+                    newDiary.media.push(media);
+                    render();
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function addReaction(diaryId, reaction) {
+            diaries = diaries.map(diary => 
+                diary.id === parseInt(diaryId) 
+                    ? { ...diary, reactions: [...(diary.reactions || []), reaction] }
+                    : diary
+            );
+            render();
+        }
+
+        // Initialize
+        render();
+    </script>
+</body>
+</html>
